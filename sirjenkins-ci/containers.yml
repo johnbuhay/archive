@@ -1,0 +1,50 @@
+---
+
+containers:
+# inline Dockerfile project definition
+    - name: jnbnyc/worker_generic
+      # version: 0.0.1-1
+      dockerfile: |
+        FROM openjdk:8-jdk
+
+        # Install supporting software
+        USER root
+        RUN apt-get update && \
+            apt-get install -qy --no-install-recommends git apt-transport-https ca-certificates curl lxc iptables && \
+            rm -rf /var/cache/apt/* /var/lib/apt/lists/*
+
+        # For DIND Install Docker from Docker Inc. repositories.
+        RUN curl -sSL https://get.docker.com/ | sh
+
+        # Set up jenkins user
+        ENV JENKINS_HOME /var/jenkins_home
+        RUN useradd -d "$JENKINS_HOME" -u 1000 -m -s /bin/bash jenkins
+        RUN usermod -a -G users jenkins
+        RUN usermod -a -G docker jenkins
+
+        # Install Swarm
+        ENV SWARM_VERSION 3.3
+
+        RUN curl -ssL "https://repo.jenkins-ci.org/releases/org/jenkins-ci/plugins/swarm-client/${SWARM_VERSION}/swarm-client-${SWARM_VERSION}.jar" \
+                 -o "${JENKINS_HOME}/swarm-client-${SWARM_VERSION}.jar"
+
+        RUN chown -R jenkins:jenkins "$JENKINS_HOME"
+        RUN chmod 664 "${JENKINS_HOME}/swarm-client-${SWARM_VERSION}.jar"
+
+        ADD https://gist.githubusercontent.com/jnbnyc/cc877a013742429f034afc3257c1a988/raw/7116e89bbd3ba4da4605c1b4675e39cc51738e67/swarm.sh /usr/local/bin/swarm.sh
+        RUN chmod +x /usr/local/bin/swarm.sh
+        RUN chown -R jenkins:jenkins "/usr/local/bin"
+
+        USER jenkins
+        ENTRYPOINT ["/usr/local/bin/swarm.sh"]
+
+# single project defined in git repository
+    - name: jnbnyc/jessie
+      git_repo: jnbnyc/docker-jessie
+      git_branch: master
+
+# multiple projects defined in git repository
+    - name: jnbnyc/c7-systemd
+      git_repo: jnbnyc/docker-shelf
+      git_branch: master
+      build_context: centos7/c7-systemd
